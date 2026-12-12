@@ -1,0 +1,51 @@
+name: Build Geode Mod (Android Only)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android (64-bit & 32-bit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect and unpack zip automatically if needed
+        shell: bash
+        run: |
+          if [ ! -f "CMakeLists.txt" ]; then
+            ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Detected zip archive: $ZIP_FILE"
+              mkdir -p /tmp/zip_unpack
+              unzip -q -o "$ZIP_FILE" -d /tmp/zip_unpack
+              if [ -f "/tmp/zip_unpack/CMakeLists.txt" ]; then
+                cp -rn /tmp/zip_unpack/* .
+                [ -d "/tmp/zip_unpack/.github" ] && cp -rn /tmp/zip_unpack/.github .
+              else
+                SUB_DIR=$(find /tmp/zip_unpack -mindepth 1 -maxdepth 2 -name "CMakeLists.txt" -exec dirname {} \; | head -n 1)
+                if [ -n "$SUB_DIR" ]; then
+                  cp -rn "$SUB_DIR"/* .
+                  [ -d "$SUB_DIR/.github" ] && cp -rn "$SUB_DIR/.github" .
+                fi
+              fi
+              rm -rf /tmp/zip_unpack
+            fi
+          fi
+          ls -la
+
+      - name: Setup Geode & Build Android
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          platform: android64
+          sdk: 5.11.2
+
+      - name: Upload Android .geode Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmoothBrushTool-Android
+          path: build/*.geode
